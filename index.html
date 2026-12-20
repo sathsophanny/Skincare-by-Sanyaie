@@ -72,6 +72,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--btn);outline-of
   <div class="note" id="sendNote"></div>
 </main>
 
+<main id="paid" class="hide"></main>
+
 <div class="bar" id="bar"><button id="cartBtn" disabled></button></div>
 
 <script>
@@ -80,10 +82,14 @@ const SHOP_NAME = { en: "Skincare by Sanyaie", km: "Skincare by Sanyaie" };
 const OWNER_USERNAME = "Sanyaie168";   // your Telegram username, no @
 const CURRENCY = "$";
 
+// Paid-order bot (fill these in after setting up Apps Script; leave "" to use the old way)
+const SCRIPT_URL = "";          // your Apps Script Web app URL (ends with /exec)
+const BOT_USERNAME = "";        // your bot username, no @, e.g. "sanyaie_bot"
+
 // ABA payment shown at checkout. Leave "" to hide a line.
 const ABA = {
-  name:   "",   // account name, e.g. "SANYAIE"
-  number: "",   // account number
+  name:   "Sokkimsan LIM",   // account name, e.g. "SANYAIE"
+  number: "000815382",   // account number
   qr:     ""    // link to your ABA QR picture (optional)
 };
 
@@ -184,7 +190,7 @@ function showCheckout(){
   $("orderTitle").textContent = t("order");
   $("summary").textContent = orderText();
   const hasAba = ABA.name || ABA.number || ABA.qr;
-  $("pay").classList.toggle("hide", !hasAba);
+  $("pay").classList.toggle("hide", !hasAba || !!SCRIPT_URL);
   $("pay").innerHTML = hasAba ? `<b>${t("pay")}</b> · ${money(total())}
     ${ABA.qr?`<img src="${esc(ABA.qr)}" alt="ABA QR">`:""}
     ${ABA.name?`<div>${t("acc")}: <b>${esc(ABA.name)}</b></div>`:""}
@@ -192,11 +198,13 @@ function showCheckout(){
     <div class="note">${t("payNote")}</div>` : "";
   const unset = !OWNER_USERNAME || OWNER_USERNAME === "your_username";
   $("warn").textContent = t("warn");
-  $("warn").classList.toggle("hide", !unset);
-  $("send").textContent = t("send");
+  $("warn").classList.toggle("hide", !unset || !!SCRIPT_URL);
+  $("send").disabled = false;
+  $("send").textContent = SCRIPT_URL ? (lang === "km" ? "ដាក់ការកុម្ម៉ង់" : "Place order") : t("send");
   $("copy").textContent = t("copy");
   $("back").textContent = t("back");
-  $("sendNote").textContent = t("note") + OWNER_USERNAME;
+  $("sendNote").textContent = SCRIPT_URL ? "" : t("note") + OWNER_USERNAME;
+  $("copy").classList.toggle("hide", !!SCRIPT_URL);
   $("shop").classList.add("hide"); $("bar").classList.add("hide"); $("checkout").classList.remove("hide");
   window.scrollTo(0,0);
 }
@@ -209,7 +217,55 @@ function copyText(text){
   try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(fallback); } catch(e){}
   fallback();
 }
+function showPaid(orderId, amt){
+  const km = lang === "km";
+  $("paid").innerHTML = `
+    <h2 style="margin-top:0">${km ? "បង់ប្រាក់តាម ABA" : "Pay by ABA"}</h2>
+    <div class="box pay">
+      <div>${km ? "លេខកុម្ម៉ង់" : "Order"}: <b>${esc(orderId || "")}</b></div>
+      <div style="font-size:1.5rem;font-weight:700;margin:6px 0">${money(amt)}</div>
+      ${ABA.qr ? `<img src="${esc(ABA.qr)}" alt="ABA QR">` : ""}
+      ${ABA.name ? `<div>${t("acc")}: <b>${esc(ABA.name)}</b></div>` : ""}
+      ${ABA.number ? `<div>${t("accno")}: <span class="num">${esc(ABA.number)}</span></div>` : ""}
+      <div class="note">${km ? "ស្កេនជាមួយ ABA Mobile ឬកម្មវិធី KHQR ផ្សេងៗ ឬរក្សាទុករូប QR។"
+                              : "Scan with ABA Mobile or any KHQR app, or press and hold the QR to save it."}</div>
+    </div>
+    <button class="big" id="shot">${km ? "ខ្ញុំបានបង់ហើយ - ផ្ញើរូបថត" : "I paid - send screenshot"}</button>
+    <div class="two"><button id="done">${km ? "បិទ" : "Close"}</button></div>
+    <div class="note">${km ? "បន្ទាប់ពីបង់ប្រាក់ សូមផ្ញើរូបថតទៅ Bot ដើម្បីបញ្ជាក់ការកុម្ម៉ង់។"
+                            : "After paying, send the payment screenshot to the bot chat so we can confirm your order."}</div>`;
+  $("shop").classList.add("hide"); $("checkout").classList.add("hide"); $("bar").classList.add("hide");
+  $("paid").classList.remove("hide");
+  window.scrollTo(0, 0);
+  $("shot").addEventListener("click", () => {
+    const url = `https://t.me/${BOT_USERNAME}`;
+    try { if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank"); } catch (e) {}
+  });
+  $("done").addEventListener("click", () => { if (tg) tg.close(); });
+}
+async function placeOrder(){
+  const km = lang === "km", btn = $("send"), msg = $("sendNote");
+  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => ({ name: p.name.en, qty: cart[p.id], price: p.price }));
+  btn.disabled = true;
+  msg.textContent = km ? "កំពុងផ្ញើ..." : "Sending...";
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ initData: tg ? tg.initData : "", order: { lines: lines } })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "failed");
+    const amt = total();
+    Object.keys(cart).forEach(k => delete cart[k]);
+    showPaid(data.orderId, amt);
+  } catch (err) {
+    btn.disabled = false;
+    msg.textContent = km ? "មានបញ្ហា សូមព្យាយាមម្តងទៀត។" : "Something went wrong. Please try again. (" + err.message + ")";
+  }
+}
 function sendOrder(){
+  if (SCRIPT_URL) return placeOrder();
   const text = orderText();
   copyText(text);                       // always copy first, so it can be pasted
   const base = `https://t.me/${OWNER_USERNAME}`;
