@@ -204,14 +204,26 @@ function showShop(){
   $("checkout").classList.add("hide"); $("shop").classList.remove("hide"); $("bar").classList.remove("hide"); renderShop();
 }
 
+function copyText(text){
+  const fallback = () => { const a=document.createElement("textarea"); a.value=text; a.style.position="fixed"; a.style.opacity="0"; document.body.appendChild(a); a.select(); try{document.execCommand("copy")}catch(_){} a.remove(); };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).catch(fallback); } catch(e){}
+  fallback();
+}
 function sendOrder(){
-  const url = `https://t.me/${OWNER_USERNAME}?text=${encodeURIComponent(orderText())}`;
+  const text = orderText();
+  copyText(text);                       // always copy first, so it can be pasted
+  const base = `https://t.me/${OWNER_USERNAME}`;
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const url = ios ? base : `${base}?text=${encodeURIComponent(text)}`;
+  if (ios) {
+    $("sendNote").textContent = lang==="km"
+      ? "បានចម្លងការកុម្ម៉ង់ហើយ។ សូម Paste ក្នុង Chat រួចចុចផ្ញើ។"
+      : "Order copied. Paste it in the chat and press send.";
+  }
   if (tg && tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url,"_blank");
 }
 async function copyOrder(){
-  const text = orderText();
-  try { await navigator.clipboard.writeText(text); }
-  catch(e){ const a=document.createElement("textarea"); a.value=text; document.body.appendChild(a); a.select(); try{document.execCommand("copy")}catch(_){} a.remove(); }
+  await copyText(orderText());
   const old = $("copy").textContent; $("copy").textContent = t("copied");
   setTimeout(() => $("copy").textContent = old, 1500);
 }
