@@ -247,8 +247,9 @@ const T = {
      needInfo:"Please fill in your phone number and address.",
      feeNote:"Delivery fee is added when you pay.", delivery:"Delivery fee", subtotal:"Items",
      couponL:"Coupon code", couponP:"Enter coupon code", applyL:"Apply", discount:"Discount", couponOk:"Coupon applied",
-     coupon_invalid:"Invalid coupon code", coupon_expired:"This coupon has expired", coupon_used:"You already used this coupon",
-     couponFail:"Could not check the coupon. Please try again."},
+     coupon_invalid:"Invalid coupon code", coupon_expired:"This coupon has expired", coupon_used:"You already used this coupon", coupon_limit:"This coupon is no longer available",
+     couponFail:"Could not check the coupon. Please try again.",
+     needTg:"Please open the shop from the Telegram bot to use a coupon."},
  km:{search:"ស្វែងរកផលិតផល", all:"ទាំងអស់", best:"លក់ដាច់ជាងគេ", every:"ផលិតផលទាំងអស់", sold:"មិនមានស្តុក", bestBadge:"លក់ដាច់ជាងគេ",
      viewAll:"មើលទាំងអស់", none:"រកមិនឃើញផលិតផល", cart:"មើលការកុម្ម៉ង់", pick:"ជ្រើសរើសផលិតផល", order:"ការកុម្ម៉ង់របស់អ្នក", total:"សរុប",
      back:"ត្រឡប់ក្រោយ", send:"ផ្ញើការកុម្ម៉ង់ទៅហាង", copy:"ចម្លងការកុម្ម៉ង់", hello:"សួស្តី ខ្ញុំចង់កុម្ម៉ង់៖", name:"ឈ្មោះ",
@@ -263,8 +264,9 @@ const T = {
      needInfo:"សូមបំពេញលេខទូរស័ព្ទ និងអាសយដ្ឋាន។",
      feeNote:"ថ្លៃដឹកជញ្ជូន និងបូកបញ្ចូលនៅពេលទូទាត់", delivery:"ថ្លៃដឹកជញ្ជូន", subtotal:"ទំនិញ",
      couponL:"កូដបញ្ចុះតម្លៃ", couponP:"បញ្ចូលកូដបញ្ចុះតម្លៃ", applyL:"ប្រើកូដ", discount:"បញ្ចុះតម្លៃ", couponOk:"បានប្រើកូដ",
-     coupon_invalid:"កូដមិនត្រឹមត្រូវ", coupon_expired:"កូដនេះផុតកំណត់ហើយ", coupon_used:"អ្នកបានប្រើកូដនេះរួចហើយ",
-     couponFail:"មិនអាចពិនិត្យកូដបានទេ សូមព្យាយាមម្តងទៀត។"}
+     coupon_invalid:"កូដមិនត្រឹមត្រូវ", coupon_expired:"កូដនេះផុតកំណត់ហើយ", coupon_used:"អ្នកបានប្រើកូដនេះរួចហើយ", coupon_limit:"កូដនេះអស់ចំនួនប្រើប្រាស់ហើយ",
+     couponFail:"មិនអាចពិនិត្យកូដបានទេ សូមព្យាយាមម្តងទៀត។",
+     needTg:"សូមបើកហាងតាម Telegram Bot ដើម្បីប្រើកូដបញ្ចុះតម្លៃ។"}
 };
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -278,13 +280,13 @@ const money = n => CURRENCY + (Math.round(n*100)/100).toFixed(2);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const total = () => PRODUCTS.reduce((s,p) => s + (cart[p.id]||0)*p.price, 0);
 const count = () => Object.values(cart).reduce((a,b) => a+b, 0);
-let applied = null, couponErr = "";
+let applied = null, couponErr = "", couponDetail = "";
 const grand = () => count() ? Math.max(0, Math.round((total() + DELIVERY_FEE - (applied ? applied.discount : 0))*100)/100) : 0;
-function resetCoupon(){ applied = null; couponErr = ""; renderCouponMsg(); }
+function resetCoupon(){ applied = null; couponErr = ""; couponDetail = ""; renderCouponMsg(); }
 function renderCouponMsg(){
   const m = $("couponMsg");
   if (applied) { m.className = "cmsg ok"; m.textContent = "✓ " + t("couponOk") + ": " + applied.code + " (−" + money(applied.discount) + ")"; }
-  else if (couponErr) { m.className = "cmsg bad"; m.textContent = t(couponErr); }
+  else if (couponErr) { m.className = "cmsg bad"; m.textContent = t(couponErr) + (couponErr === "couponFail" && couponDetail ? " (" + couponDetail + ")" : ""); }
   else { m.className = "cmsg"; m.textContent = ""; }
 }
 const info = () => ({ phone: $("fPhone").value.trim(), address: $("fAddr").value.trim(), note: $("fNote").value.trim() });
@@ -524,7 +526,10 @@ async function applyCoupon(){
     couponErr = "";
   } catch (err) {
     applied = null;
-    couponErr = /^coupon_/.test(err.message) && T[lang][err.message] ? err.message : "couponFail";
+    couponDetail = String(err && err.message ? err.message : err).slice(0, 120);
+    if (/^coupon_/.test(err.message) && T[lang][err.message]) couponErr = err.message;
+    else if (err.message === "Open the shop from Telegram") couponErr = "needTg";
+    else couponErr = "couponFail";
   }
   btn.disabled = false;
   renderCouponMsg();
