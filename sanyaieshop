@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skincare by Sanyaie</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #7a7a80);
+    --card: var(--tg-theme-secondary-bg-color, #f2f2f5);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 14px 14px 110px;
+    font-family: system-ui, -apple-system, "Noto Sans Khmer", "Khmer OS", sans-serif;
+    background: var(--bg); color: var(--text);
+  }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  h1 { font-size: 1.3rem; margin: 0; }
+  .lang button {
+    background: var(--card); color: var(--text); border: 0;
+    padding: 6px 10px; border-radius: 8px; font-size: .85rem;
+  }
+  .lang button.on { background: var(--btn); color: var(--btn-text); }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .item { background: var(--card); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .photo {
+    aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
+    font-size: 2.6rem; background: rgba(127,127,127,.12);
+  }
+  .photo img { width: 100%; height: 100%; object-fit: cover; }
+  .info { padding: 10px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .name { font-weight: 600; font-size: .95rem; }
+  .price { color: var(--hint); font-size: .9rem; }
+  .qty { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+  .qty button {
+    width: 34px; height: 34px; border: 0; border-radius: 50%;
+    background: var(--btn); color: var(--btn-text); font-size: 1.2rem;
+  }
+  .qty button:disabled { opacity: .35; }
+  .qty span { min-width: 24px; text-align: center; font-weight: 600; }
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--bg); border-top: 1px solid rgba(127,127,127,.25);
+  }
+  .bar button {
+    width: 100%; padding: 14px; border: 0; border-radius: 12px;
+    background: var(--btn); color: var(--btn-text); font-size: 1rem; font-weight: 600;
+  }
+  .bar button:disabled { opacity: .4; }
+  .summary { background: var(--card); border-radius: 12px; padding: 14px; white-space: pre-line; }
+  .row { display: flex; gap: 10px; margin-top: 12px; }
+  .row button {
+    flex: 1; padding: 12px; border: 0; border-radius: 10px;
+    background: var(--card); color: var(--text); font-size: .95rem;
+  }
+  .row button.main { background: var(--btn); color: var(--btn-text); font-weight: 600; }
+  button:focus-visible { outline: 3px solid var(--btn); outline-offset: 2px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 id="title"></h1>
+  <div class="lang">
+    <button id="en" class="on">EN</button>
+    <button id="km">ខ្មែរ</button>
+  </div>
+</header>
+
+<main id="shop">
+  <div class="grid" id="grid"></div>
+</main>
+
+<main id="checkout" class="hide">
+  <h2 id="orderTitle"></h2>
+  <div class="summary" id="summary"></div>
+  <div class="row">
+    <button id="back"></button>
+    <button id="send" class="main"></button>
+  </div>
+</main>
+
+<div class="bar" id="bar">
+  <button id="cartBtn" disabled></button>
+</div>
+
+<script>
+/* ====== EDIT THIS PART ====== */
+const SHOP_NAME = { en: "Skincare by Sanyaie", km: "Skincare by Sanyaie" };
+
+// Your Telegram username WITHOUT the @ . Orders are sent to this chat.
+const OWNER_USERNAME = "your_username";
+
+const CURRENCY = "$";
+
+// image: put a link to a photo, or leave "" to show the emoji instead
+const PRODUCTS = [
+  { id: 1, emoji: "🧼", image: "", price: 6,  name: { en: "Facial Cleanser", km: "ផលិតផលសម្អាតមុខ" } },
+  { id: 2, emoji: "💧", image: "", price: 7,  name: { en: "Toner",           km: "តូនើរ" } },
+  { id: 3, emoji: "✨", image: "", price: 12, name: { en: "Serum",           km: "សេរ៉ូម" } },
+  { id: 4, emoji: "🧴", image: "", price: 9,  name: { en: "Moisturizer",     km: "ក្រែមផ្តល់សំណើម" } },
+  { id: 5, emoji: "☀️", image: "", price: 10, name: { en: "Sunscreen",       km: "ក្រែមការពារកម្តៅថ្ងៃ" } },
+  { id: 6, emoji: "🌿", image: "", price: 5,  name: { en: "Face Mask",       km: "ម៉ាស់មុខ" } }
+];
+/* ====== END OF EDIT PART ====== */
+
+const TEXT = {
+  en: { add: "Add", cart: "View order", empty: "Choose products", order: "Your order",
+        total: "Total", back: "Back", send: "Send order to shop",
+        hello: "Hello, I want to order:", name: "Name" },
+  km: { add: "បន្ថែម", cart: "មើលការកុម្ម៉ង់", empty: "ជ្រើសរើសផលិតផល", order: "ការកុម្ម៉ង់របស់អ្នក",
+        total: "សរុប", back: "ត្រឡប់ក្រោយ", send: "ផ្ញើការកុម្ម៉ង់ទៅហាង",
+        hello: "សួស្តី ខ្ញុំចង់កុម្ម៉ង់៖", name: "ឈ្មោះ" }
+};
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+let lang = "en";
+const cart = {};
+const $ = id => document.getElementById(id);
+const money = n => CURRENCY + (Math.round(n * 100) / 100);
+
+function total() {
+  return PRODUCTS.reduce((s, p) => s + (cart[p.id] || 0) * p.price, 0);
+}
+function count() {
+  return Object.values(cart).reduce((a, b) => a + b, 0);
+}
+
+function renderShop() {
+  $("title").textContent = SHOP_NAME[lang];
+  $("grid").innerHTML = PRODUCTS.map(p => {
+    const q = cart[p.id] || 0;
+    const photo = p.image ? `<img src="${p.image}" alt="">` : p.emoji;
+    return `
+      <div class="item">
+        <div class="photo">${photo}</div>
+        <div class="info">
+          <div class="name">${p.name[lang]}</div>
+          <div class="price">${money(p.price)}</div>
+          <div class="qty">
+            <button data-id="${p.id}" data-d="-1" ${q === 0 ? "disabled" : ""} aria-label="-">−</button>
+            <span>${q}</span>
+            <button data-id="${p.id}" data-d="1" aria-label="+">+</button>
+          </div>
+        </div>
+      </div>`;
+  }).join("");
+  renderBar();
+}
+
+function renderBar() {
+  const n = count();
+  $("cartBtn").disabled = n === 0;
+  $("cartBtn").textContent = n === 0
+    ? TEXT[lang].empty
+    : `${TEXT[lang].cart} (${n}) · ${money(total())}`;
+}
+
+function orderText() {
+  const lines = PRODUCTS.filter(p => cart[p.id])
+    .map(p => `• ${p.name[lang]} x ${cart[p.id]} = ${money(cart[p.id] * p.price)}`);
+  let text = `${TEXT[lang].hello}\n${lines.join("\n")}\n${TEXT[lang].total}: ${money(total())}`;
+  const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (u) text += `\n${TEXT[lang].name}: ${[u.first_name, u.last_name].filter(Boolean).join(" ")}`;
+  return text;
+}
+
+function showCheckout() {
+  $("orderTitle").textContent = TEXT[lang].order;
+  $("summary").textContent = orderText();
+  $("back").textContent = TEXT[lang].back;
+  $("send").textContent = TEXT[lang].send;
+  $("shop").classList.add("hide");
+  $("bar").classList.add("hide");
+  $("checkout").classList.remove("hide");
+}
+
+function showShop() {
+  $("checkout").classList.add("hide");
+  $("shop").classList.remove("hide");
+  $("bar").classList.remove("hide");
+  renderShop();
+}
+
+function sendOrder() {
+  const url = `https://t.me/${OWNER_USERNAME}?text=${encodeURIComponent(orderText())}`;
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, "_blank");
+}
+
+$("grid").addEventListener("click", e => {
+  const b = e.target.closest("button[data-id]");
+  if (!b) return;
+  const id = b.dataset.id;
+  cart[id] = Math.max(0, (cart[id] || 0) + Number(b.dataset.d));
+  if (cart[id] === 0) delete cart[id];
+  renderShop();
+});
+
+$("cartBtn").addEventListener("click", showCheckout);
+$("back").addEventListener("click", showShop);
+$("send").addEventListener("click", sendOrder);
+
+function setLang(l) {
+  lang = l;
+  $("en").classList.toggle("on", l === "en");
+  $("km").classList.toggle("on", l === "km");
+  document.documentElement.lang = l === "km" ? "km" : "en";
+  if ($("checkout").classList.contains("hide")) renderShop(); else showCheckout();
+}
+$("en").addEventListener("click", () => setLang("en"));
+$("km").addEventListener("click", () => setLang("km"));
+
+renderShop();
+</script>
+</body>
+</html>
