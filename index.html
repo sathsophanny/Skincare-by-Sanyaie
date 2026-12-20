@@ -111,6 +111,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main-dark);outl
 .form textarea{min-height:78px;resize:vertical}
 .form .err{border-color:var(--red);background:#fff6f6}
 .feenote{background:var(--main-soft);color:#12383a;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:.92rem;font-weight:600;line-height:1.5}
+.coupon{display:flex;gap:8px}
+.coupon input{flex:1;width:auto;min-width:0;text-transform:uppercase}
+.coupon button{flex:none;padding:0 18px;border:0;border-radius:12px;background:var(--main-dark);color:#fff;font-weight:700}
+.coupon button:disabled{opacity:.5}
+.cmsg{font-size:.88rem;margin-top:8px;font-weight:600}
+.cmsg.ok{color:#1c7c4d}
+.cmsg.bad{color:var(--red)}
 .hide{display:none}
 </style>
 </head>
@@ -157,6 +164,14 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main-dark);outl
     <textarea id="fAddr" maxlength="300"></textarea>
     <label for="fNote" id="lNote"></label>
     <textarea id="fNote" maxlength="300"></textarea>
+  </div>
+  <div class="box form hide" id="couponBox">
+    <label for="fCoupon" id="lCoupon"></label>
+    <div class="coupon">
+      <input id="fCoupon" maxlength="30" autocomplete="off" autocapitalize="characters">
+      <button type="button" id="applyCoupon"></button>
+    </div>
+    <div class="cmsg" id="couponMsg"></div>
   </div>
   <div class="box pay" id="pay"></div>
   <div class="feenote" id="feeNote"></div>
@@ -208,8 +223,7 @@ const CATEGORIES = [
 // best:true = shows in Best sellers. soldOut:true = shows "Sold out".
 // image: link to a photo, or "" to show the emoji.
 const PRODUCTS = [
-  { id:1, cat:"cleanse", emoji:"🧼", image:"Ace 20's.jpg", price:32,  brand:"Age 20s", best:true,  soldOut:false, name:{en:"Age20’s Velvet Lasting pack ", km:"ផលិតផលសម្អាតមុខ"} },
-  { id:1, cat:"cleanse", emoji:"🧼", image:"Ace 20's 1.jpg", price:30,  brand:"Age 20s", best:true,  soldOut:false, name:{en:"Age 20s Signature ", km:"ផលិតផលសម្អាតមុខ"} },
+  { id:1, cat:"cleanse", emoji:"🧼", image:"", price:6,  brand:"Brand", best:true,  soldOut:false, name:{en:"Facial Cleanser", km:"ផលិតផលសម្អាតមុខ"} },
   { id:2, cat:"serum",   emoji:"✨", image:"", price:12, brand:"Brand", best:true,  soldOut:false, name:{en:"Brightening Serum", km:"សេរ៉ូមភ្លឺស្បែក"} },
   { id:3, cat:"cream",   emoji:"🧴", image:"", price:9,  brand:"Brand", best:true,  soldOut:false, name:{en:"Moisturizer", km:"ក្រែមផ្តល់សំណើម"} },
   { id:4, cat:"sun",     emoji:"☀️", image:"", price:10, brand:"Brand", best:true,  soldOut:false, name:{en:"Sunscreen", km:"ក្រែមការពារកម្តៅថ្ងៃ"} },
@@ -231,7 +245,10 @@ const T = {
      phoneL:"Phone number", addrL:"Delivery address", noteL:"Description / note (optional)",
      phoneP:"e.g. 012 345 678", addrP:"House no., street, village, city", noteP:"Anything we should know? e.g. delivery time, skin type",
      needInfo:"Please fill in your phone number and address.",
-     feeNote:"Delivery fee is added when you pay.", delivery:"Delivery fee", subtotal:"Items"},
+     feeNote:"Delivery fee is added when you pay.", delivery:"Delivery fee", subtotal:"Items",
+     couponL:"Coupon code", couponP:"Enter coupon code", applyL:"Apply", discount:"Discount", couponOk:"Coupon applied",
+     coupon_invalid:"Invalid coupon code", coupon_expired:"This coupon has expired", coupon_used:"You already used this coupon",
+     couponFail:"Could not check the coupon. Please try again."},
  km:{search:"ស្វែងរកផលិតផល", all:"ទាំងអស់", best:"លក់ដាច់ជាងគេ", every:"ផលិតផលទាំងអស់", sold:"មិនមានស្តុក", bestBadge:"លក់ដាច់ជាងគេ",
      viewAll:"មើលទាំងអស់", none:"រកមិនឃើញផលិតផល", cart:"មើលការកុម្ម៉ង់", pick:"ជ្រើសរើសផលិតផល", order:"ការកុម្ម៉ង់របស់អ្នក", total:"សរុប",
      back:"ត្រឡប់ក្រោយ", send:"ផ្ញើការកុម្ម៉ង់ទៅហាង", copy:"ចម្លងការកុម្ម៉ង់", hello:"សួស្តី ខ្ញុំចង់កុម្ម៉ង់៖", name:"ឈ្មោះ",
@@ -244,7 +261,10 @@ const T = {
      phoneL:"លេខទូរស័ព្ទ", addrL:"អាសយដ្ឋានដឹកជញ្ជូន", noteL:"ការពិពណ៌នា / កំណត់ចំណាំ (មិនបង្ខំ)",
      phoneP:"ឧ. 012 345 678", addrP:"ផ្ទះលេខ ផ្លូវ ភូមិ ខណ្ឌ/ក្រុង", noteP:"មានអ្វីចង់ប្រាប់ពួកយើង? ឧ. ម៉ោងដឹក ប្រភេទស្បែក",
      needInfo:"សូមបំពេញលេខទូរស័ព្ទ និងអាសយដ្ឋាន។",
-     feeNote:"ថ្លៃដឹកជញ្ជូន និងបូកបញ្ចូលនៅពេលទូទាត់", delivery:"ថ្លៃដឹកជញ្ជូន", subtotal:"ទំនិញ"}
+     feeNote:"ថ្លៃដឹកជញ្ជូន និងបូកបញ្ចូលនៅពេលទូទាត់", delivery:"ថ្លៃដឹកជញ្ជូន", subtotal:"ទំនិញ",
+     couponL:"កូដបញ្ចុះតម្លៃ", couponP:"បញ្ចូលកូដបញ្ចុះតម្លៃ", applyL:"ប្រើកូដ", discount:"បញ្ចុះតម្លៃ", couponOk:"បានប្រើកូដ",
+     coupon_invalid:"កូដមិនត្រឹមត្រូវ", coupon_expired:"កូដនេះផុតកំណត់ហើយ", coupon_used:"អ្នកបានប្រើកូដនេះរួចហើយ",
+     couponFail:"មិនអាចពិនិត្យកូដបានទេ សូមព្យាយាមម្តងទៀត។"}
 };
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -258,6 +278,15 @@ const money = n => CURRENCY + (Math.round(n*100)/100).toFixed(2);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const total = () => PRODUCTS.reduce((s,p) => s + (cart[p.id]||0)*p.price, 0);
 const count = () => Object.values(cart).reduce((a,b) => a+b, 0);
+let applied = null, couponErr = "";
+const grand = () => count() ? Math.max(0, Math.round((total() + DELIVERY_FEE - (applied ? applied.discount : 0))*100)/100) : 0;
+function resetCoupon(){ applied = null; couponErr = ""; renderCouponMsg(); }
+function renderCouponMsg(){
+  const m = $("couponMsg");
+  if (applied) { m.className = "cmsg ok"; m.textContent = "✓ " + t("couponOk") + ": " + applied.code + " (−" + money(applied.discount) + ")"; }
+  else if (couponErr) { m.className = "cmsg bad"; m.textContent = t(couponErr); }
+  else { m.className = "cmsg"; m.textContent = ""; }
+}
 const info = () => ({ phone: $("fPhone").value.trim(), address: $("fAddr").value.trim(), note: $("fNote").value.trim() });
 const catName = id => { const c = CATEGORIES.find(x => x.id === id); return c ? c[lang] : ""; };
 
@@ -320,7 +349,7 @@ function renderBar(){
 
 function orderText(){
   const lines = PRODUCTS.filter(p => cart[p.id]).map(p => `• ${p.name[lang]} x ${cart[p.id]} = ${money(cart[p.id]*p.price)}`);
-  let s = `${t("hello")}\n${lines.join("\n")}\n${t("delivery")}: ${money(DELIVERY_FEE)}\n${t("total")}: ${money(total() + DELIVERY_FEE)}`;
+  let s = `${t("hello")}\n${lines.join("\n")}\n${t("delivery")}: ${money(DELIVERY_FEE)}${applied ? `\n${t("discount")} (${applied.code}): -${money(applied.discount)}` : ""}\n${t("total")}: ${money(grand())}`;
   const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u) s += `\n${t("name")}: ${[u.first_name,u.last_name].filter(Boolean).join(" ")}`;
   const c = info();
@@ -339,10 +368,15 @@ function showCheckout(){
   $("fAddr").placeholder = t("addrP");
   $("fNote").placeholder = t("noteP");
   $("feeNote").textContent = "🚚 " + t("feeNote");
+  $("lCoupon").textContent = t("couponL");
+  $("fCoupon").placeholder = t("couponP");
+  $("applyCoupon").textContent = t("applyL");
+  $("couponBox").classList.toggle("hide", !SCRIPT_URL);
+  renderCouponMsg();
   $("summary").textContent = orderText();
   const hasAba = ABA.name || ABA.number || ABA.qr;
   $("pay").classList.toggle("hide", !hasAba || !!SCRIPT_URL);
-  $("pay").innerHTML = hasAba ? `<b>${t("pay")}</b> · ${money(total() + DELIVERY_FEE)}
+  $("pay").innerHTML = hasAba ? `<b>${t("pay")}</b> · ${money(grand())}
     ${ABA.qr?`<img src="${esc(ABA.qr)}" alt="ABA QR">`:""}
     ${ABA.name?`<div>${t("acc")}: <b>${esc(ABA.name)}</b></div>`:""}
     ${ABA.number?`<div>${t("accno")}: <span class="num">${esc(ABA.number)}</span></div>`:""}
@@ -397,6 +431,7 @@ function addFromDetail(){
   const p = PRODUCTS.find(x => x.id === detailId);
   if (!p || p.soldOut) return;
   cart[p.id] = (cart[p.id] || 0) + dq;
+  resetCoupon();
   dq = 1;
   renderDetail(); renderBar();
   const b = $("addCart"); if (b) b.textContent = t("added");
@@ -453,18 +488,47 @@ async function placeOrder(){
     const res = await fetch(SCRIPT_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ initData: tg ? tg.initData : "", order: { lines: lines }, customer: c })
+      body: JSON.stringify({ initData: tg ? tg.initData : "", order: { lines: lines }, customer: c, coupon: applied ? applied.code : "" })
     });
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "failed");
-    const amt = total() + DELIVERY_FEE;
+    const amt = data.total != null ? Number(data.total) : grand();
     Object.keys(cart).forEach(k => delete cart[k]);
-    $("fNote").value = "";
+    $("fNote").value = ""; $("fCoupon").value = ""; resetCoupon();
     showPaid(data.orderId, amt);
   } catch (err) {
     btn.disabled = false;
+    if (/^coupon_/.test(err.message) && T[lang][err.message]) {
+      applied = null; couponErr = err.message; renderCouponMsg();
+      $("summary").textContent = orderText();
+      msg.textContent = t(err.message);
+      return;
+    }
     msg.textContent = km ? "មានបញ្ហា សូមព្យាយាមម្តងទៀត។" : "Something went wrong. Please try again. (" + err.message + ")";
   }
+}
+async function applyCoupon(){
+  const code = $("fCoupon").value.trim().toUpperCase(), btn = $("applyCoupon"), m = $("couponMsg");
+  if (!code) return;
+  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => ({ name: p.name.en, qty: cart[p.id], price: p.price }));
+  btn.disabled = true; m.className = "cmsg"; m.textContent = "...";
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action: "coupon", coupon: code, initData: tg ? tg.initData : "", lines: lines })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "failed");
+    applied = { code: data.code, discount: Number(data.discount) };
+    couponErr = "";
+  } catch (err) {
+    applied = null;
+    couponErr = /^coupon_/.test(err.message) && T[lang][err.message] ? err.message : "couponFail";
+  }
+  btn.disabled = false;
+  renderCouponMsg();
+  $("summary").textContent = orderText();
 }
 function sendOrder(){
   if (SCRIPT_URL) return placeOrder();
@@ -490,6 +554,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button[data-id]");
   if (b){
     const id=b.dataset.id; cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d)); if(!cart[id]) delete cart[id];
+    resetCoupon();
     renderShop(); if (!$("detail").classList.contains("hide")) renderDetail();
     return;
   }
@@ -510,6 +575,7 @@ $("cartBtn").addEventListener("click", showCheckout);
 $("back").addEventListener("click", showShop);
 $("send").addEventListener("click", sendOrder);
 $("copy").addEventListener("click", copyOrder);
+$("applyCoupon").addEventListener("click", applyCoupon);
 
 function setLang(l){
   lang=l; $("en").classList.toggle("on",l==="en"); $("km").classList.toggle("on",l==="km");
