@@ -118,6 +118,24 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main-dark);outl
 .cmsg{font-size:.88rem;margin-top:8px;font-weight:600}
 .cmsg.ok{color:#1c7c4d}
 .cmsg.bad{color:var(--red)}
+.pid{color:var(--main-dark);font-weight:800}
+.cdesc{color:var(--hint);font-size:.74rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.ddesc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0 6px;font-size:.92rem;line-height:1.6;white-space:pre-line}
+.ddesc b{display:block;margin-bottom:4px;font-size:.85rem;color:var(--main-dark)}
+/* product pop-up */
+.modal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.modal.hide{display:none}
+.mback{position:absolute;inset:0;background:rgba(20,45,46,.55)}
+.msheet{position:relative;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;background:var(--bg);border-radius:22px 22px 0 0;animation:sheetUp .22s ease-out;box-shadow:0 -8px 30px rgba(20,45,46,.25)}
+@keyframes sheetUp{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}
+.mbody{overflow-y:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));-webkit-overflow-scrolling:touch}
+.mclose{position:absolute;top:10px;right:10px;z-index:3;width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:var(--text);font-size:1.1rem;box-shadow:0 2px 8px rgba(20,45,46,.28)}
+.mbody .dphoto{aspect-ratio:16/10;font-size:5rem;margin-top:0}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.mbtns .big{font-size:.95rem;padding:13px 8px}
+.big.alt{background:#fff;color:var(--main-dark);border:2px solid var(--main-dark)}
+.big.alt:disabled,.mbtns .big:disabled{background:#c5d6d7;color:#fff;border-color:#c5d6d7}
+.viewcart{width:100%;margin-top:10px;padding:12px;border-radius:24px;border:1px solid var(--line);background:#fff;color:var(--main-dark);font-weight:700}
 .hide{display:none}
 </style>
 </head>
@@ -180,7 +198,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--main-dark);outl
   <div class="note" id="sendNote"></div>
 </main>
 
-<main id="detail" class="hide wrap"></main>
+<div id="modal" class="modal hide" role="dialog" aria-modal="true">
+  <div class="mback" id="mBack"></div>
+  <div class="msheet">
+    <button class="mclose" id="mClose" aria-label="Close">✕</button>
+    <div class="mbody" id="detail"></div>
+  </div>
+</div>
 
 <main id="paid" class="hide wrap" style="padding-top:16px"></main>
 
@@ -221,18 +245,29 @@ const CATEGORIES = [
 ];
 
 // best:true = shows in Best sellers. soldOut:true = shows "Sold out".
+// desc = text shown below the name and in the pop-up (use \n for a new line). Edit these descriptions!
 // image: link to a photo, or "" to show the emoji.
 const PRODUCTS = [
-  { id:1, cat:"cleanse", emoji:"🧼", image:"Ace 20's.jpg", price:32,  brand:"Age20’s", best:true,  soldOut:false, name:{en:"Age20’s Velvet Lasting pack ", km:"ផលិតផលសម្អាតមុខ"} },
-   { id:7, cat:"cleanse", emoji:"🧼", image:"Ace 20's 1.jpg", price:30,  brand:"Age20’s", best:true,  soldOut:false, name:{en:"Age 20s Signature ", km:"ផលិតផលសម្អាតមុខ"} },
-  { id:2, cat:"serum",   emoji:"✨", image:"Form 1.jpg", price:8, brand:"LEBELAGE", best:true,  soldOut:false, name:{en:"LEBELAGE Rice Cleansing Foam – 100ml", km:"សេរ៉ូមភ្លឺស្បែក"} },
-  { id:3, cat:"cream",   emoji:"🧴", image:"Aroma Form.jpg", price:23.50,  brand:"Aroma", best:true,  soldOut:false, name:{en:"Meceaca Firming", km:"ក្រែមផ្តល់សំណើម"} },
-  { id:4, cat:"sun",     emoji:"☀️", image:"aroma sunscream.jpg", price:15, brand:"Aroma", best:true,  soldOut:false, name:{en:"Copper Sunscreen", km:"ក្រែមការពារកម្តៅថ្ងៃ"} },
-  { id:8, cat:"cleanse", emoji:"☀️", image:"natural republic.jpg", price:12, brand:"Nature Republic", best:true,  soldOut:false, name:{en:"cherry Cleansing Foam", km:"ក្រែមការពារកម្តៅថ្ងៃ"} },
-  { id:10, cat:"cleanse", emoji:"☀️", image:"natural republic 1.jpg", price:12, brand:"Nature Republic", best:true,  soldOut:false, name:{en:"Snail Cleansing Foam", km:"ក្រែមការពារកម្តៅថ្ងៃ"} },
-  { id:5, cat:"mask",    emoji:"🌿", image:"mask 1.jpg", price:13,  brand:"Teresia", best:false, soldOut:false, name:{en:"Collagen mask premium", km:"ម៉ាស់មុខ"} },
-  { id:9, cat:"mask",    emoji:"🌿", image:"mask 2.jpg", price:13,  brand:"Teresia", best:false, soldOut:false, name:{en:"Gold mask premium", km:"ម៉ាស់មុខ"} },
-  { id:6, cat:"cream",   emoji:"🌙", image:"", price:8,  brand:"Brand", best:false, soldOut:true,  name:{en:"Night Cream", km:"ក្រែមពេលយប់"} }
+  { id:1, cat:"cleanse", emoji:"🧼", image:"Ace 20's.jpg", price:32,  brand:"Age20’s", best:true,  soldOut:false, name:{en:"Age20’s Velvet Lasting pack ", km:"ផលិតផលសម្អាតមុខ"},
+    desc:{en:"Age20’s Velvet Lasting pack.\nMessage us for shade and details.", km:"Age20’s Velvet Lasting pack។\nសូមសួរយើងអំពីពណ៌ និងព័ត៌មានលម្អិត។"} },
+   { id:7, cat:"cleanse", emoji:"🧼", image:"Ace 20's 1.jpg", price:30,  brand:"Age20’s", best:true,  soldOut:false, name:{en:"Age 20s Signature ", km:"ផលិតផលសម្អាតមុខ"},
+    desc:{en:"Age 20s Signature.\nMessage us for shade and details.", km:"Age 20s Signature។\nសូមសួរយើងអំពីពណ៌ និងព័ត៌មានលម្អិត។"} },
+  { id:2, cat:"serum",   emoji:"✨", image:"Form 1.jpg", price:8, brand:"LEBELAGE", best:true,  soldOut:false, name:{en:"LEBELAGE Rice Cleansing Foam – 100ml", km:"សេរ៉ូមភ្លឺស្បែក"},
+    desc:{en:"Rice cleansing foam, 100ml.\nFor daily facial cleansing.", km:"ហ្វូមសម្អាតមុខអង្ករ 100ml។\nសម្រាប់សម្អាតមុខប្រចាំថ្ងៃ។"} },
+  { id:3, cat:"cream",   emoji:"🧴", image:"Aroma Form.jpg", price:23.50,  brand:"Aroma", best:true,  soldOut:false, name:{en:"Meceaca Firming", km:"ក្រែមផ្តល់សំណើម"},
+    desc:{en:"Meceaca Firming by Aroma.\nMessage us for details.", km:"Meceaca Firming ពី Aroma។\nសូមសួរយើងសម្រាប់ព័ត៌មានលម្អិត។"} },
+  { id:4, cat:"sun",     emoji:"☀️", image:"aroma sunscream.jpg", price:15, brand:"Aroma", best:true,  soldOut:false, name:{en:"Copper Sunscreen", km:"ក្រែមការពារកម្តៅថ្ងៃ"},
+    desc:{en:"Copper Sunscreen by Aroma.\nFor daily sun protection.", km:"Copper Sunscreen ពី Aroma។\nសម្រាប់ការពារកម្តៅថ្ងៃប្រចាំថ្ងៃ។"} },
+  { id:8, cat:"cleanse", emoji:"☀️", image:"natural republic.jpg", price:12, brand:"Nature Republic", best:true,  soldOut:false, name:{en:"cherry Cleansing Foam", km:"ក្រែមការពារកម្តៅថ្ងៃ"},
+    desc:{en:"Cherry cleansing foam by Nature Republic.\nFor daily facial cleansing.", km:"ហ្វូមសម្អាតមុខ Cherry ពី Nature Republic។\nសម្រាប់សម្អាតមុខប្រចាំថ្ងៃ។"} },
+  { id:10, cat:"cleanse", emoji:"☀️", image:"natural republic 1.jpg", price:12, brand:"Nature Republic", best:true,  soldOut:false, name:{en:"Snail Cleansing Foam", km:"ក្រែមការពារកម្តៅថ្ងៃ"},
+    desc:{en:"Snail cleansing foam by Nature Republic.\nFor daily facial cleansing.", km:"ហ្វូមសម្អាតមុខ Snail ពី Nature Republic។\nសម្រាប់សម្អាតមុខប្រចាំថ្ងៃ។"} },
+  { id:5, cat:"mask",    emoji:"🌿", image:"mask 1.jpg", price:13,  brand:"Teresia", best:false, soldOut:false, name:{en:"Collagen mask premium", km:"ម៉ាស់មុខ"},
+    desc:{en:"Premium collagen face mask by Teresia.", km:"ម៉ាស់មុខ Collagen Premium ពី Teresia។"} },
+  { id:9, cat:"mask",    emoji:"🌿", image:"mask 2.jpg", price:13,  brand:"Teresia", best:false, soldOut:false, name:{en:"Gold mask premium", km:"ម៉ាស់មុខ"},
+    desc:{en:"Premium gold face mask by Teresia.", km:"ម៉ាស់មុខ Gold Premium ពី Teresia។"} },
+  { id:6, cat:"cream",   emoji:"🌙", image:"", price:8,  brand:"Brand", best:false, soldOut:true,  name:{en:"Night Cream", km:"ក្រែមពេលយប់"},
+    desc:{en:"Night cream. Currently out of stock.", km:"ក្រែមពេលយប់។ ពេលនេះអស់ស្តុក។"} }
 ];
 /* ========= END OF EDIT PART ========= */
 
@@ -245,7 +280,7 @@ const T = {
      note:"If Telegram does not open, tap Copy order and send it to @",
      heroSub:"Beautiful skin starts here. Order easily on Telegram.", shopNow:"Shop now",
      contact:"Contact us", payment:"Payment", rights:"All rights reserved.",
-     addCart:"Add to cart", added:"Added ✓", qtyL:"Quantity", related:"Related products", by:"by", inCart:"In your cart",
+     addCart:"Add to cart", added:"Added ✓", qtyL:"Quantity", related:"Related products", by:"by", inCart:"In your cart", details:"Details", orderNow:"Order now", viewCart:"View cart", closeL:"Close",
      phoneL:"Phone number", addrL:"Delivery address", noteL:"Description / note (optional)",
      phoneP:"e.g. 012 345 678", addrP:"House no., street, village, city", noteP:"Anything we should know? e.g. delivery time, skin type",
      needInfo:"Please fill in your phone number and address.",
@@ -262,7 +297,7 @@ const T = {
      note:"បើ Telegram មិនបើក សូមចុច ចម្លងការកុម្ម៉ង់ រួចផ្ញើទៅ @",
      heroSub:"ស្បែកស្អាតចាប់ផ្តើមពីទីនេះ។ កុម្ម៉ង់ងាយៗតាម Telegram។", shopNow:"ទិញឥឡូវនេះ",
      contact:"ទាក់ទងមកពួកយើង", payment:"វិធីបង់ប្រាក់", rights:"រក្សាសិទ្ធិគ្រប់យ៉ាង។",
-     addCart:"ដាក់ចូលកន្ត្រក", added:"បានដាក់ចូល ✓", qtyL:"បរិមាណ", related:"ផលិតផលពាក់ព័ន្ធ", by:"ដោយ", inCart:"ក្នុងកន្ត្រករបស់អ្នក",
+     addCart:"ដាក់ចូលកន្ត្រក", added:"បានដាក់ចូល ✓", qtyL:"បរិមាណ", related:"ផលិតផលពាក់ព័ន្ធ", by:"ដោយ", inCart:"ក្នុងកន្ត្រករបស់អ្នក", details:"ព័ត៌មានលម្អិត", orderNow:"កុម្ម៉ង់ឥឡូវ", viewCart:"មើលកន្ត្រក", closeL:"បិទ",
      phoneL:"លេខទូរស័ព្ទ", addrL:"អាសយដ្ឋានដឹកជញ្ជូន", noteL:"ការពិពណ៌នា / កំណត់ចំណាំ (មិនបង្ខំ)",
      phoneP:"ឧ. 012 345 678", addrP:"ផ្ទះលេខ ផ្លូវ ភូមិ ខណ្ឌ/ក្រុង", noteP:"មានអ្វីចង់ប្រាប់ពួកយើង? ឧ. ម៉ោងដឹក ប្រភេទស្បែក",
      needInfo:"សូមបំពេញលេខទូរស័ព្ទ និងអាសយដ្ឋាន។",
@@ -306,7 +341,8 @@ function card(p){
     ${p.best?`<div class="badge">${t("bestBadge")}</div>`:""}
     <div class="photo" data-open="${p.id}" data-sold="${esc(t("sold"))}">${photo}</div>
     <div class="info"><div class="brand">${esc(p.brand||"")}</div>
-    <div class="name" data-open="${p.id}">${esc(p.name[lang])}</div>
+    <div class="name" data-open="${p.id}"><span class="pid">#${p.id}</span> ${esc(p.name[lang])}</div>
+    <div class="cdesc">${p.desc ? esc(String(p.desc[lang]).split("\n")[0]) : ""}</div>
     <div class="catlabel">${esc(catName(p.cat))}</div>
     <div class="price">${money(p.price)}</div>${ctl}</div></div>`;
 }
@@ -334,7 +370,7 @@ function renderShop(){
     .map(c => `<button class="chip ${c.id===cat?"on":""}" data-cat="${c.id}">${esc(c[lang])}</button>`).join("");
   const list = PRODUCTS.filter(p =>
     (cat==="all" || p.cat===cat) &&
-    (p.name.en+" "+p.name.km+" "+(p.brand||"")).toLowerCase().includes(q));
+    ((p.name.en+" "+p.name.km+" "+(p.brand||"")).toLowerCase().includes(q) || q === String(p.id) || q === "#"+p.id));
   const best = list.filter(p => p.best);
   $("bestWrap").classList.toggle("hide", !best.length || q !== "" );
   $("bestTitle").textContent = t("best");
@@ -354,7 +390,7 @@ function renderBar(){
 }
 
 function orderText(){
-  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => `• ${p.name[lang]} x ${cart[p.id]} = ${money(cart[p.id]*p.price)}`);
+  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => `• #${p.id} ${p.name[lang]} x ${cart[p.id]} = ${money(cart[p.id]*p.price)}`);
   let s = `${t("hello")}\n${lines.join("\n")}\n${t("delivery")}: ${money(DELIVERY_FEE)}${applied ? `\n${t("discount")} (${applied.code}): -${money(applied.discount)}` : ""}\n${t("total")}: ${money(grand())}`;
   const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
   if (u) s += `\n${t("name")}: ${[u.first_name,u.last_name].filter(Boolean).join(" ")}`;
@@ -396,20 +432,26 @@ function showCheckout(){
   $("back").textContent = t("back");
   $("sendNote").textContent = SCRIPT_URL ? "" : t("note") + OWNER_USERNAME;
   $("copy").classList.toggle("hide", !!SCRIPT_URL);
-  $("shop").classList.add("hide"); $("detail").classList.add("hide"); $("bar").classList.add("hide"); $("checkout").classList.remove("hide");
+  closeModal(); $("shop").classList.add("hide"); $("bar").classList.add("hide"); $("checkout").classList.remove("hide");
   window.scrollTo(0,0);
 }
 function showShop(){
-  $("checkout").classList.add("hide"); $("detail").classList.add("hide"); $("shop").classList.remove("hide"); $("bar").classList.remove("hide"); renderShop();
+  closeModal(); $("checkout").classList.add("hide"); $("shop").classList.remove("hide"); $("bar").classList.remove("hide"); renderShop();
 }
 
-/* ---------- product page ---------- */
+/* ---------- product pop-up ---------- */
 let detailId = null, dq = 1;
+const modalOpen = () => !$("modal").classList.contains("hide");
 function showDetail(id){
   detailId = Number(id); dq = 1;
   renderDetail();
-  $("shop").classList.add("hide"); $("detail").classList.remove("hide");
-  window.scrollTo(0,0);
+  $("modal").classList.remove("hide");
+  document.body.style.overflow = "hidden";
+  $("detail").scrollTop = 0;
+}
+function closeModal(){
+  $("modal").classList.add("hide");
+  document.body.style.overflow = "";
 }
 function renderDetail(){
   const p = PRODUCTS.find(x => x.id === detailId);
@@ -419,17 +461,23 @@ function renderDetail(){
   const other = PRODUCTS.filter(x => x.cat !== p.cat);
   const related = same.concat(other).slice(0, 6);
   const inCart = cart[p.id] || 0;
+  const n = count();
+  $("mClose").setAttribute("aria-label", t("closeL"));
   $("detail").innerHTML = `
-    <button class="dback" id="detBack">← ${t("back")}</button>
     <div class="dphoto ${p.soldOut?"sold":""}" data-sold="${esc(t("sold"))}">${photo}</div>
-    <div class="dname">${esc(p.name[lang])}</div>
+    <div class="dname"><span class="pid">#${p.id}</span> ${esc(p.name[lang])}</div>
+    ${p.desc ? `<div class="ddesc"><b>${t("details")}</b>${esc(p.desc[lang])}</div>` : ""}
     <div class="dmeta">${t("by")} <b>${esc(p.brand||"")}</b> · ${esc(catName(p.cat))}</div>
     <div class="dprice">${money(p.price)}</div>
     ${p.soldOut ? "" : `
     <div class="dlabel">${t("qtyL")}</div>
     <div class="dqty"><button data-dq="-1" aria-label="-">−</button><span>${dq}</span><button data-dq="1" aria-label="+">+</button></div>`}
-    <button class="big dadd" id="addCart" ${p.soldOut?"disabled":""}>${p.soldOut ? t("sold") : t("addCart") + " · " + money(p.price*dq)}</button>
+    <div class="mbtns">
+      <button class="big alt" id="addCart" ${p.soldOut?"disabled":""}>${p.soldOut ? t("sold") : "🛒 " + t("addCart")}</button>
+      <button class="big" id="orderNow" ${p.soldOut?"disabled":""}>${p.soldOut ? t("sold") : t("orderNow") + " · " + money(p.price*dq)}</button>
+    </div>
     ${inCart ? `<div class="incart">🛒 ${t("inCart")}: ${inCart}</div>` : ""}
+    ${n ? `<button class="viewcart" id="viewCart">🛒 ${t("viewCart")} (${n}) · ${money(total())}</button>` : ""}
     <div class="sec"><h2>${t("related")}</h2></div>
     <div class="row">${related.map(card).join("")}</div>`;
 }
@@ -441,7 +489,15 @@ function addFromDetail(){
   dq = 1;
   renderDetail(); renderBar();
   const b = $("addCart"); if (b) b.textContent = t("added");
-  setTimeout(() => { if (!$("detail").classList.contains("hide")) renderDetail(); }, 1200);
+  setTimeout(() => { if (modalOpen()) { const x = $("addCart"); if (x && !x.disabled) x.textContent = "🛒 " + t("addCart"); } }, 1200);
+}
+function orderNow(){
+  const p = PRODUCTS.find(x => x.id === detailId);
+  if (!p || p.soldOut) return;
+  cart[p.id] = (cart[p.id] || 0) + dq;
+  resetCoupon();
+  renderBar();
+  showCheckout();
 }
 
 function copyText(text){
@@ -477,7 +533,7 @@ function showPaid(orderId, amt){
 }
 async function placeOrder(){
   const km = lang === "km", btn = $("send"), msg = $("sendNote");
-  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => ({ name: p.name.en, qty: cart[p.id], price: p.price }));
+  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => ({ id: p.id, name: p.name.en, qty: cart[p.id], price: p.price }));
   const c = info();
   const badPhone = c.phone.replace(/\D/g, "").length < 8;
   const badAddr = !c.address;
@@ -516,7 +572,7 @@ async function placeOrder(){
 async function applyCoupon(){
   const code = $("fCoupon").value.trim().toUpperCase(), btn = $("applyCoupon"), m = $("couponMsg");
   if (!code) return;
-  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => ({ name: p.name.en, qty: cart[p.id], price: p.price }));
+  const lines = PRODUCTS.filter(p => cart[p.id]).map(p => ({ id: p.id, name: p.name.en, qty: cart[p.id], price: p.price }));
   btn.disabled = true; m.className = "cmsg"; m.textContent = "...";
   try {
     const res = await fetch(SCRIPT_URL, {
@@ -564,7 +620,7 @@ document.addEventListener("click", e => {
   if (b){
     const id=b.dataset.id; cart[id]=Math.max(0,(cart[id]||0)+Number(b.dataset.d)); if(!cart[id]) delete cart[id];
     resetCoupon();
-    renderShop(); if (!$("detail").classList.contains("hide")) renderDetail();
+    renderShop(); if (modalOpen()) renderDetail();
     return;
   }
   const o = e.target.closest("[data-open]");
@@ -572,7 +628,9 @@ document.addEventListener("click", e => {
   const d = e.target.closest("button[data-dq]");
   if (d){ dq = Math.max(1, Math.min(99, dq + Number(d.dataset.dq))); renderDetail(); return; }
   if (e.target.closest("#addCart")){ addFromDetail(); return; }
-  if (e.target.closest("#detBack")){ showShop(); return; }
+  if (e.target.closest("#orderNow")){ orderNow(); return; }
+  if (e.target.closest("#viewCart")){ showCheckout(); return; }
+  if (e.target.closest("#mClose") || e.target.closest("#mBack")){ closeModal(); return; }
   const c = e.target.closest("button[data-cat]");
   if (c){ cat=c.dataset.cat; renderShop(); }
 });
@@ -581,6 +639,7 @@ $("heroBtn").addEventListener("click", toAll);
 $("viewAll").addEventListener("click", toAll);
 $("search").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); renderShop(); });
 $("cartBtn").addEventListener("click", showCheckout);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && modalOpen()) closeModal(); });
 $("back").addEventListener("click", showShop);
 $("send").addEventListener("click", sendOrder);
 $("copy").addEventListener("click", copyOrder);
@@ -590,7 +649,7 @@ function setLang(l){
   lang=l; $("en").classList.toggle("on",l==="en"); $("km").classList.toggle("on",l==="km");
   document.documentElement.lang = l==="km"?"km":"en";
   if (!$("checkout").classList.contains("hide")) showCheckout();
-  else { renderShop(); if (!$("detail").classList.contains("hide")) renderDetail(); }
+  else { renderShop(); if (modalOpen()) renderDetail(); }
 }
 $("en").addEventListener("click", () => setLang("en"));
 $("km").addEventListener("click", () => setLang("km"));
